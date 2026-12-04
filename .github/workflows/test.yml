@@ -18,44 +18,73 @@ jobs:
           import urllib.request
           import urllib.error
 
-          app_id = "1578408065630339207"
+          headers = {
+              "Authorization": "Bot " + os.environ["BOT_TOKEN"].strip(),
+              "Content-Type": "application/json",
+              "User-Agent": "DiscordBot (https://github.com, 1.0)"
+          }
 
-          commands = [
-              {
-                  "name": "huongdan",
-                  "description": "Huong dan su dung bot"
-              },
-              {
-                  "name": "danhsach",
-                  "description": "Xem danh sach san pham theo doi"
-              },
-              {
-                  "name": "trangthai",
-                  "description": "Kiem tra trang thai he thong"
-              }
-          ]
-
-          url = (
-              "https://discord.com/api/v10/applications/"
-              + app_id + "/commands"
-          )
+          base = "https://discord.com/api/v10"
 
           req = urllib.request.Request(
-              url,
+              base + "/oauth2/applications/@me",
+              headers=headers
+          )
+
+          with urllib.request.urlopen(req) as r:
+              app_id = json.load(r)["id"]
+
+          def option(name, desc, required=True):
+              return {
+                  "type": 3,
+                  "name": name,
+                  "description": desc,
+                  "required": required
+              }
+
+          def cmd(name, desc, options=None):
+              return {
+                  "name": name,
+                  "description": desc,
+                  "type": 1,
+                  "options": options or []
+              }
+
+          jan = option("jan", "Ma JAN san pham")
+
+          commands = [
+              cmd("tim", "Tim san pham", [
+                  option("tukhoa", "Nhap ten da luu hoac ma JAN")
+              ]),
+              cmd("them", "Them san pham theo doi", [
+                  jan,
+                  option("anh", "Link anh HTTPS", False)
+              ]),
+              cmd("xoa", "Xoa san pham theo doi", [jan]),
+              cmd("danhsach", "Xem danh sach san pham"),
+              cmd("giaban", "Xem gia da luu", [jan]),
+              cmd("kiemtra", "Kiem tra gia moi ngay", [jan]),
+              cmd("lichsu", "Xem lich su gia", [jan]),
+              cmd("trangthai", "Trang thai va han muc API"),
+              cmd("tamdung", "Tam dung theo doi tu dong"),
+              cmd("tieptuc", "Tiep tuc theo doi tu dong"),
+              cmd("huongdan", "Huong dan su dung bot")
+          ]
+
+          req = urllib.request.Request(
+              base + "/applications/" + app_id + "/commands",
               data=json.dumps(commands).encode("utf-8"),
-              headers={
-                  "Authorization": "Bot " + os.environ["BOT_TOKEN"].strip(),
-                  "Content-Type": "application/json",
-                  "User-Agent": "DiscordBot (https://github.com, 1.0)"
-              },
+              headers=headers,
               method="PUT"
           )
 
           try:
               with urllib.request.urlopen(req, timeout=30) as r:
                   print("HTTP:", r.status)
-                  for cmd in json.load(r):
-                      print("DA TAO:", "/" + cmd["name"])
+                  result = json.load(r)
+                  for c in result:
+                      print("DA TAO: /" + c["name"])
+                  print("TONG SO LENH:", len(result))
           except urllib.error.HTTPError as e:
               print("LOI:", e.code)
               print(e.read().decode())

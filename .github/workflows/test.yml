@@ -9,14 +9,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Test Pokemon API
+      - name: Check Kaitori and Discord
         env:
           KAITORI_API_KEY: ${{ secrets.KAITORI_API_KEY }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
         run: |
           python - <<'PY'
           import os
           import json
           import urllib.request
+          from datetime import datetime, timezone, timedelta
 
           jan = "4521329427669"
           url = f"https://kaitorix.app/open/api/product/{jan}"
@@ -30,13 +33,59 @@ jobs:
 
           with urllib.request.urlopen(req, timeout=30) as r:
               data = json.load(r)
+              remaining = r.headers.get("X-RateLimit-Remaining", "?")
 
-              if not data.get("name") or not isinstance(data.get("max_price"), (int, float)):
-                  raise SystemExit("Khong co du lieu gia hop le")
+          name = data.get("name")
+          price = data.get("max_price")
 
-              print("HTTP:", r.status)
-              print("JAN:", jan)
-              print("Lay du lieu gia: OK")
-              print("Gioi han:", r.headers.get("X-RateLimit-Limit"))
-              print("Con lai:", r.headers.get("X-RateLimit-Remaining"))
+          if not name or not isinstance(price, (int, float)):
+              raise SystemExit("Du lieu gia khong hop le")
+
+          now = datetime.now(timezone(timedelta(hours=9)))
+
+          payload = {
+              "embeds": [{
+                  "title": "CHECK GIÁ KAITORI",
+                  "description": name,
+                  "url": f"https://kaitorix.app/en/dp/{jan}",
+                  "color": 3447003,
+                  "fields": [
+                      {
+                          "name": "Giá thu mua cao nhất",
+                          "value": f"¥{price:,.0f}",
+                          "inline": False
+                      },
+                      {
+                          "name": "Mã JAN",
+                          "value": jan,
+                          "inline": True
+                      },
+                      {
+                          "name": "API còn lại",
+                          "value": f"{remaining}/30",
+                          "inline": True
+                      }
+                  ],
+                  "footer": {
+                      "text": now.strftime("%d/%m/%Y %H:%M") + " | Giờ Nhật"
+                  }
+              }]
+          }
+
+          channel = os.environ["CHANNEL_ID"]
+
+          req = urllib.request.Request(
+              f"https://discord.com/api/v10/channels/{channel}/messages",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": "Bot " + os.environ["BOT_TOKEN"],
+                  "Content-Type": "application/json",
+                  "User-Agent": "DiscordBot (https://github.com, 1.0)"
+              },
+              method="POST"
+          )
+
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print("Discord HTTP:", r.status)
+              print("GUI THONG BAO THANH CONG")
           PY

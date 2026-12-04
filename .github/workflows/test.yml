@@ -7,11 +7,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check Kaitori and Discord
+      - name: Test Discord
         env:
-          KAITORI_API_KEY: ${{ secrets.KAITORI_API_KEY }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
         run: |
@@ -19,73 +17,44 @@ jobs:
           import os
           import json
           import urllib.request
-          from datetime import datetime, timezone, timedelta
+          import urllib.error
 
-          jan = "4521329427669"
-          url = f"https://kaitorix.app/open/api/product/{jan}"
+          token = os.environ["BOT_TOKEN"].strip()
+          channel = os.environ["CHANNEL_ID"].strip()
 
-          req = urllib.request.Request(
-              url,
-              headers={
-                  "Authorization": "Bearer " + os.environ["KAITORI_API_KEY"]
-              }
-          )
-
-          with urllib.request.urlopen(req, timeout=30) as r:
-              data = json.load(r)
-              remaining = r.headers.get("X-RateLimit-Remaining", "?")
-
-          name = data.get("name")
-          price = data.get("max_price")
-
-          if not name or not isinstance(price, (int, float)):
-              raise SystemExit("Du lieu gia khong hop le")
-
-          now = datetime.now(timezone(timedelta(hours=9)))
-
-          payload = {
-              "embeds": [{
-                  "title": "CHECK GIÁ KAITORI",
-                  "description": name,
-                  "url": f"https://kaitorix.app/en/dp/{jan}",
-                  "color": 3447003,
-                  "fields": [
-                      {
-                          "name": "Giá thu mua cao nhất",
-                          "value": f"¥{price:,.0f}",
-                          "inline": False
-                      },
-                      {
-                          "name": "Mã JAN",
-                          "value": jan,
-                          "inline": True
-                      },
-                      {
-                          "name": "API còn lại",
-                          "value": f"{remaining}/30",
-                          "inline": True
-                      }
-                  ],
-                  "footer": {
-                      "text": now.strftime("%d/%m/%Y %H:%M") + " | Giờ Nhật"
-                  }
-              }]
+          headers = {
+              "Authorization": "Bot " + token,
+              "Content-Type": "application/json",
+              "User-Agent": "DiscordBot (https://github.com, 1.0)"
           }
 
-          channel = os.environ["CHANNEL_ID"]
+          def check(label, url, payload=None):
+              try:
+                  req = urllib.request.Request(
+                      url,
+                      headers=headers,
+                      data=json.dumps(payload).encode() if payload else None
+                  )
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      print(label, "OK:", r.status)
+                      return True
+              except urllib.error.HTTPError as e:
+                  print(label, "LOI:", e.code)
+                  print(e.read().decode())
+                  return False
 
-          req = urllib.request.Request(
-              f"https://discord.com/api/v10/channels/{channel}/messages",
-              data=json.dumps(payload).encode("utf-8"),
-              headers={
-                  "Authorization": "Bot " + os.environ["BOT_TOKEN"],
-                  "Content-Type": "application/json",
-                  "User-Agent": "DiscordBot (https://github.com, 1.0)"
-              },
-              method="POST"
-          )
+          base = "https://discord.com/api/v10"
 
-          with urllib.request.urlopen(req, timeout=30) as r:
-              print("Discord HTTP:", r.status)
-              print("GUI THONG BAO THANH CONG")
+          if not check("TOKEN", base + "/users/@me"):
+              raise SystemExit(1)
+
+          if not check("CHANNEL", base + "/channels/" + channel):
+              raise SystemExit(1)
+
+          if not check(
+              "GUI TIN NHAN",
+              base + "/channels/" + channel + "/messages",
+              {"content": "CHECK GIA KAITORI - Ket noi thanh cong!"}
+          ):
+              raise SystemExit(1)
           PY

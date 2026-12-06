@@ -1,5 +1,4 @@
-
-name: CHECK GIÁ KAITORI
+name: CHECK GIÁ KAITORI V1.5
 
 on:
   workflow_dispatch:
@@ -21,7 +20,7 @@ jobs:
           headers = {
               "Authorization": "Bot " + os.environ["BOT_TOKEN"].strip(),
               "Content-Type": "application/json",
-              "User-Agent": "DiscordBot (https://github.com, 1.0)"
+              "User-Agent": "DiscordBot (https://github.com, 1.5)"
           }
 
           base = "https://discord.com/api/v10"
@@ -31,7 +30,7 @@ jobs:
               headers=headers
           )
 
-          with urllib.request.urlopen(req) as r:
+          with urllib.request.urlopen(req, timeout=30) as r:
               app_id = json.load(r)["id"]
 
           def option(name, desc, required=True):
@@ -50,25 +49,29 @@ jobs:
                   "options": options or []
               }
 
-          jan = option("jan", "Ma JAN san pham")
+          jan = option("jan", "Mã JAN sản phẩm")
+          ten = option("ten", "Tên Kaitori, ví dụ Kaitori Shoten")
 
           commands = [
-              cmd("tim", "Tim san pham", [
-                  option("tukhoa", "Nhap ten da luu hoac ma JAN")
+              cmd("tim", "Tìm sản phẩm", [
+                  option("tukhoa", "Nhập tên đã lưu hoặc mã JAN")
               ]),
-              cmd("them", "Them san pham theo doi", [
+              cmd("them", "Thêm sản phẩm theo dõi", [
                   jan,
-                  option("anh", "Link anh HTTPS", False)
+                  option("anh", "Link ảnh HTTPS", False)
               ]),
-              cmd("xoa", "Xoa san pham theo doi", [jan]),
-              cmd("danhsach", "Xem danh sach san pham"),
-              cmd("giaban", "Xem gia da luu", [jan]),
-              cmd("kiemtra", "Kiem tra gia moi ngay", [jan]),
-              cmd("lichsu", "Xem lich su gia", [jan]),
-              cmd("trangthai", "Trang thai va han muc API"),
-              cmd("tamdung", "Tam dung theo doi tu dong"),
-              cmd("tieptuc", "Tiep tuc theo doi tu dong"),
-              cmd("huongdan", "Huong dan su dung bot")
+              cmd("xoa", "Xóa sản phẩm theo dõi", [jan]),
+              cmd("danhsach", "Xem danh sách sản phẩm"),
+              cmd("giaban", "Xem giá TOP 10 đã lưu", [jan]),
+              cmd("kiemtra", "Kiểm tra giá mới ngay", [jan]),
+              cmd("lichsu", "Xem lịch sử giá", [jan]),
+              cmd("trangthai", "Trạng thái và hạn mức API"),
+              cmd("tamdung", "Tạm dừng theo dõi tự động"),
+              cmd("tieptuc", "Tiếp tục theo dõi tự động"),
+              cmd("huongdan", "Hướng dẫn sử dụng bot"),
+              cmd("themshop", "Thêm cửa hàng Kaitori theo dõi", [ten]),
+              cmd("xoashop", "Xóa cửa hàng Kaitori theo dõi", [ten]),
+              cmd("danhsachshop", "Xem danh sách cửa hàng Kaitori")
           ]
 
           req = urllib.request.Request(
